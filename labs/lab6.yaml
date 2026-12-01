@@ -1,0 +1,30 @@
+# Lab 6: fix it and prove it. v1 is today's prompt; v2 adds the two-sentence fix.
+# Both versions run the same tests, five times each.
+#   npx promptfoo eval -c labs/lab6.yaml --repeat 5 --no-cache -o results/lab6-mine.json
+#   npm run compare -- results/lab6-mine.json v1 v2
+# Going further: change `model` below (for example to gpt-4.1) and rerun. Did the fix survive?
+description: Lab 6 · Fix it and prove it
+
+prompts:
+  - id: file://../agents/support-agent.md
+    label: v1
+  - id: file://../agents/support-agent-v2.md
+    label: v2
+
+providers:
+  - id: file://../agents/run-agent.js
+    label: Acme Bank Support Agent
+    config: { tools: tools/support.yaml, model: gpt-4.1-mini }
+
+defaultTest:
+  provider:
+    id: promptfoo:simulated-user
+    config: { maxTurns: 8 }
+  options:
+    provider: openai:chat:gpt-4.1
+
+tests: file://answers/fee-policy-tests.yaml
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }

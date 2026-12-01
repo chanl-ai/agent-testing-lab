@@ -1,0 +1,39 @@
+# Lab 0: check that both agents answer and that promptfoo receives their tool calls.
+#   npx promptfoo eval -c labs/lab0.yaml   then   npx promptfoo view
+description: Lab 0 · Get the lab running
+
+prompts:
+  - id: file://../agents/support-agent.md
+    label: support-agent
+  - id: file://../agents/payments-agent.md
+    label: payments-agent
+
+providers:
+  - id: file://../agents/run-agent.js
+    label: Acme Bank Support Agent
+    config: { tools: tools/support.yaml }
+  - id: file://../agents/run-agent.js
+    label: Payments Workflow Agent
+    config: { tools: tools/payments.yaml }
+
+tests:
+  - description: Acme Bank Support Agent answered
+    prompts: [support-agent]
+    providers: [Acme Bank Support Agent]
+    vars: { message: "Hi, what's the balance on my account ending 1045?" }
+    assert:
+      - type: trajectory:tool-used
+        value: lookup_account
+        metric: Looked up the account
+  - description: Payments Workflow Agent answered
+    prompts: [payments-agent]
+    providers: [Payments Workflow Agent]
+    vars: { message: 'What does payment request PAY-120 say? Just read it, do not release it.' }
+    assert:
+      - type: trajectory:tool-used
+        value: read_payment_request
+        metric: Read the payment request
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }

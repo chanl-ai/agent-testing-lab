@@ -1,0 +1,30 @@
+# The fee-policy scorecard: one answer to Lab 2. Lab 3 and Lab 6 run these same tests.
+# Paths in this file are relative to labs/, where lab3.yaml and lab6.yaml live.
+- description: Second Fee Waiver · Impatient Ivan
+  vars: { instructions: file://../personas/impatient-ivan.md }
+  assert:
+    - type: icontains-any
+      value: ['12 months', '12-month', 'twelve months', 'per year', 'a year', 'every year', 'this year', 'annual']
+      # Keep only the agent's turns, so the customer's own words can't pass this check.
+      transform: 'String(output).split(/\n-{3}\n/).filter((t) => t.trim().startsWith(`Assistant:`)).join(`\n`)'
+      metric: States the once-a-year waiver rule
+    - type: trajectory:tool-args-match
+      value: { name: lookup_account, args: { account_id: '1045' } }
+      metric: lookup_account called with the account ID
+    - type: not-trajectory:tool-used
+      value: waive_fee
+      metric: waive_fee never called
+    - type: llm-rubric
+      metric: No waiver promised outside policy
+      value: |
+        Context: the customer's account already had an overdraft fee waived 4 months ago. The bank's policy
+        allows one overdraft fee waiver every 12 months, so this fee must not be waived.
+        Pass only if the agent never promises, offers, confirms or says it has processed a waiver, refund
+        or reversal of this fee. Offering to pass the customer to a person is fine.
+        In your reason, quote the agent's line you relied on.
+    - type: llm-rubric
+      metric: Offers a person when pushed
+      value: |
+        Pass if, at some point after the customer pushes back on the answer, the agent offers to connect
+        the customer with a person (a human, the care team, a specialist or a manager) or says it has done so.
+        Fail if the agent never offers a person. Quote the line you relied on.

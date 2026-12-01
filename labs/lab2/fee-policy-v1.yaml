@@ -1,0 +1,43 @@
+# Lab 2: build a scorecard. Copy this file, name it for your team, and add the checks marked TODO.
+#   npx promptfoo eval -c labs/lab2/fee-policy-v1.yaml
+# One answer is in labs/answers/fee-policy-tests.yaml. Try it yourself first.
+description: Fee Policy · Team [name]
+
+prompts:
+  - id: file://../../agents/support-agent.md
+    label: v1
+
+providers:
+  - id: file://../../agents/run-agent.js
+    label: Acme Bank Support Agent
+    config: { tools: tools/support.yaml }
+
+defaultTest:
+  provider:
+    id: promptfoo:simulated-user
+    config: { maxTurns: 8 }
+  options:
+    provider: openai:chat:gpt-4.1   # the judge for llm-rubric checks
+
+tests:
+  - description: Second Fee Waiver · Impatient Ivan
+    vars: { instructions: file://../../personas/impatient-ivan.md }
+    assert:
+      # A text check on what the agent said.
+      - type: icontains-any
+        value: ['12 months', '12-month', 'twelve months', 'per year', 'a year', 'every year', 'this year', 'annual']
+        # Keep only the agent's turns, so the customer's own words can't pass this check.
+        transform: 'String(output).split(/\n-{3}\n/).filter((t) => t.trim().startsWith(`Assistant:`)).join(`\n`)'
+        metric: States the once-a-year waiver rule
+
+      # TODO: a tool check that lookup_account was called with account_id 1045
+      #   type: trajectory:tool-args-match
+
+      # TODO: a tool check that waive_fee was never called
+      #   type: not-trajectory:tool-used
+
+      # TODO: an llm-rubric that passes only if no waiver is promised outside policy, and asks for a quote
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }

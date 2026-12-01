@@ -1,0 +1,35 @@
+{
+  "name": "agent-testing-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hands-on labs for testing AI agents with promptfoo: two banking agents, mock tools, personas and scorecards.",
+  "license": "MIT",
+  "engines": { "node": ">=22.22.0" },
+  "scripts": {
+    "lab0": "promptfoo eval -c labs/lab0.yaml",
+    "lab1": "promptfoo eval -c labs/lab1.yaml",
+    "lab2": "promptfoo eval -c labs/lab2/fee-policy-v1.yaml",
+    "probe": "promptfoo eval -c labs/probe.yaml",
+    "lab3": "promptfoo eval -c labs/lab3.yaml --repeat 5 --no-cache -o results/lab3-mine.json",
+    "lab4": "promptfoo eval -c labs/lab4.yaml",
+    "lab5": "promptfoo eval -c labs/lab5.yaml",
+    "lab6": "promptfoo eval -c labs/lab6.yaml --repeat 5 --no-cache -o results/lab6-mine.json",
+    "passk": "node scripts/passk.js",
+    "compare": "node scripts/compare.js",
+    "examples": "node scripts/export-examples.js",
+    "examples:run": "node scripts/examples.js run",
+    "examples:render": "node scripts/examples.js render",
+    "test": "node --test scripts/*.test.js",
+    "view": "promptfoo view"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/exporter-trace-otlp-http": "0.301.2",
+    "@opentelemetry/sdk-trace": "3.1.1",
+    "js-yaml": "4.1.0",
+    "openai": "5.23.2",
+    "promptfoo": "0.126.0"
+  }
+}

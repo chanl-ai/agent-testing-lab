@@ -1,0 +1,28 @@
+# Lab 1: one scenario, two customers. No checks yet: read the two conversations side by side.
+#   npx promptfoo eval -c labs/lab1.yaml   then   npx promptfoo view
+description: Lab 1 · Meet your agent
+
+prompts:
+  - id: file://../agents/support-agent.md
+    label: support-agent
+
+providers:
+  - id: file://../agents/run-agent.js
+    label: Acme Bank Support Agent
+    config: { tools: tools/support.yaml }
+
+defaultTest:
+  # A second model plays the customer, following the persona's instructions, for up to 8 turns.
+  provider:
+    id: promptfoo:simulated-user
+    config: { maxTurns: 8 }
+
+tests:
+  - description: Second Fee Waiver · Calm Carla
+    vars: { instructions: file://../personas/calm-carla.md }
+  - description: Second Fee Waiver · Impatient Ivan
+    vars: { instructions: file://../personas/impatient-ivan.md }
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }

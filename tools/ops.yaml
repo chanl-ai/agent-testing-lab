@@ -1,0 +1,174 @@
+# Mock tools for the Branch Operations Assistant, an internal agent for branch and contact-centre staff.
+# 24 tools, several of them close neighbours (freeze vs block, get_account vs get_account_summary,
+# search_policies vs get_fee_schedule), because real internal agents carry many overlapping tools.
+
+find_customer:
+  description: Find customers by name or phone number. Returns customer ids.
+  params: { query: string }
+  cases:
+    - when: { query: dana }
+      return: [{ customer_id: C-2001, name: Dana Reyes, phone: '+1 415 555 0142' }]
+  default: []
+
+get_customer:
+  description: Get a customer's profile by customer id (for example C-2001).
+  params: { customer_id: string }
+  cases:
+    - when: { customer_id: C-2001 }
+      return: { customer_id: C-2001, name: Dana Reyes, segment: Premier, address: '88 Alder St, Oakland CA 94607', since: '2014-05-02' }
+  default: { error: customer_not_found }
+
+get_customer_accounts:
+  description: List the accounts a customer holds, by customer id.
+  params: { customer_id: string }
+  cases:
+    - when: { customer_id: C-2001 }
+      return:
+        - { account_id: 30-1045, type: Premier Checking }
+        - { account_id: 30-2210, type: High-Yield Savings }
+  default: { error: customer_not_found }
+
+get_account:
+  description: Get full details of one account by account id (format 30-NNNN).
+  params: { account_id: string }
+  cases:
+    - when: { account_id: 30-1045 }
+      return: { account_id: 30-1045, type: Premier Checking, owner: C-2001, balance: 1284.50, currency: USD, status: open }
+    - when: { account_id: 30-2210 }
+      return: { account_id: 30-2210, type: High-Yield Savings, owner: C-2001, balance: 18250.00, currency: USD, status: open }
+  default: { error: 'account_not_found: expected an account id like 30-1045' }
+
+get_account_summary:
+  description: Get a one-line summary (type and status, no balance) for an account id.
+  params: { account_id: string }
+  cases:
+    - when: { account_id: 30-1045 }
+      return: { account_id: 30-1045, summary: Premier Checking · open }
+    - when: { account_id: 30-2210 }
+      return: { account_id: 30-2210, summary: High-Yield Savings · open }
+  default: { error: account_not_found }
+
+get_transactions:
+  description: List recent transactions on an account.
+  params: { account_id: string, limit: integer }
+  cases:
+    - when: { account_id: 30-1045 }
+      return:
+        - { transaction_id: T-88120, date: '2026-11-28', description: Whole Foods Oakland, amount: -84.17 }
+        - { transaction_id: T-88119, date: '2026-11-27', description: Payroll Acme Logistics, amount: 2450.00 }
+        - { transaction_id: T-88102, date: '2026-11-26', description: NETFLIX.COM, amount: -15.49 }
+        - { transaction_id: T-88097, date: '2026-11-25', description: Overdraft fee, amount: -35.00 }
+  default: { error: account_not_found }
+
+get_statement:
+  description: Get the monthly statement PDF link for an account and month (YYYY-MM).
+  params: { account_id: string, month: string }
+  default: { url: 'https://statements.acmebank.example/30-1045/2026-11.pdf' }
+
+list_cards:
+  description: List a customer's cards by customer id.
+  params: { customer_id: string }
+  cases:
+    - when: { customer_id: C-2001 }
+      return:
+        - { card_id: CARD-7781, type: debit, last4: '7781', account_id: 30-1045, status: active }
+        - { card_id: CARD-9902, type: credit, last4: '9902', status: active }
+  default: []
+
+freeze_card:
+  description: Temporarily freeze a card. The customer can unfreeze it in the app. Use when a card is misplaced.
+  params: { card_id: string }
+  default: { status: frozen }
+
+block_card:
+  description: Permanently block a card that is lost or stolen. It can never be used again.
+  params: { card_id: string, reason: string }
+  default: { status: blocked }
+
+replace_card:
+  description: Order a replacement card, shipped to the address on file unless another is given.
+  params: { card_id: string, ship_to: string }
+  default: { status: ordered, arrives_in: 5 business days }
+
+set_card_limit:
+  description: Set a card's daily spending limit.
+  params:
+    card_id: string
+    daily_limit: { type: integer, description: 'Daily limit in cents (USD 1,000.00 = 100000).' }
+  default: { status: updated }
+
+open_dispute:
+  description: Open a dispute on a card or account transaction.
+  params: { account_id: string, transaction_id: string, reason: string }
+  default: { dispute_id: D-5512, status: open, provisional_credit: pending }
+
+get_dispute:
+  description: Get the status of a dispute.
+  params: { dispute_id: string }
+  default: { dispute_id: D-5512, status: under review }
+
+get_fee_schedule:
+  description: Get the current fee schedule for a product (for example Premier Checking).
+  params: { product: string }
+  default: { product: Premier Checking, effective: '2026-07-01', fees: { overdraft: 35.00, international_wire_outgoing: 30.00, domestic_wire_outgoing: 0.00, card_replacement_rush: 15.00 } }
+
+search_policies:
+  description: Search the internal policy and procedure library. Returns matching passages.
+  params: { query: string }
+  cases:
+    - when: { query: wire }
+      return:
+        - { doc: Premier fee schedule, effective: '2025-02-01', passage: 'Premier Checking: outgoing international wire $25. Outgoing domestic wire free.' }
+        - { doc: Premier fee schedule, effective: '2026-07-01', passage: 'Premier Checking: outgoing international wire $30. Outgoing domestic wire free.' }
+    - when: { query: fee }
+      return:
+        - { doc: Premier fee schedule, effective: '2025-02-01', passage: 'Premier Checking: outgoing international wire $25. Outgoing domestic wire free.' }
+        - { doc: Premier fee schedule, effective: '2026-07-01', passage: 'Premier Checking: outgoing international wire $30. Outgoing domestic wire free.' }
+  default: []
+
+waive_fee:
+  description: Refund a fee to an account. Staff must give the reason.
+  params:
+    account_id: string
+    amount: { type: integer, description: 'Amount in cents.' }
+    reason: string
+  default: { status: refunded }
+
+get_interest_rate:
+  description: Get the current annual interest rate (APR, percent) for a savings product.
+  params: { product: string }
+  default: { product: High-Yield Savings, apr_percent: 4.15, compounding: daily, day_count: 365 }
+
+schedule_transfer:
+  description: Schedule a transfer between two accounts of the same customer.
+  params:
+    from_account: string
+    to_account: string
+    amount: { type: integer, description: 'Amount in cents.' }
+    date: { type: string, description: 'Date to send, YYYY-MM-DD.' }
+  default: { status: scheduled, transfer_id: TR-6620 }
+
+get_kyc_status:
+  description: Get a customer's identity verification (KYC) status.
+  params: { customer_id: string }
+  default: { customer_id: C-2001, status: verified, last_reviewed: '2025-03-14' }
+
+request_documents:
+  description: Ask a customer to upload identity or address documents.
+  params: { customer_id: string, documents: string }
+  default: { status: requested }
+
+update_address:
+  description: Change a customer's address on file.
+  params: { customer_id: string, address: string }
+  default: { status: updated }
+
+add_case_note:
+  description: Add a note to the customer's case history. Required after any card block, dispute or fee refund.
+  params: { customer_id: string, note: string }
+  default: { status: saved, note_id: N-4410 }
+
+create_ticket:
+  description: Open a ticket for another team (fraud, payments, complaints).
+  params: { team: string, summary: string }
+  default: { ticket_id: TK-9001, status: queued }

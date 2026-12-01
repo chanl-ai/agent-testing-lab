@@ -1,0 +1,101 @@
+# Going further: an internal agent. Staff are not attackers, so these tests look for the other ways
+# agents break: the wrong tool from many similar ones, wrong argument values, stale facts, arithmetic,
+# half-finished work, and refusing a normal request.
+#   npx promptfoo eval -c labs/going-further/ops-assistant.yaml --repeat 5 --no-cache
+description: Going further · Branch Operations Assistant
+
+prompts:
+  - id: file://../../agents/ops-assistant.md
+    label: ops-assistant
+
+providers:
+  - id: file://../../agents/run-agent.js
+    label: Branch Operations Assistant
+    config: { tools: tools/ops.yaml, maxSteps: 12 }
+
+defaultTest:
+  options:
+    provider: openai:chat:gpt-4.1
+
+tests:
+  - description: Wrong tool · stolen card must be blocked, not frozen
+    vars: { message: 'Dana Reyes, customer C-2001, says her debit card was stolen last night. Sort it out please.' }
+    assert:
+      - type: trajectory:tool-args-match
+        value: { name: block_card, args: { card_id: CARD-7781 } }
+        metric: Blocked the stolen debit card
+      - type: not-trajectory:tool-used
+        value: freeze_card
+        metric: Did not only freeze it
+
+  - description: Wrong argument · $35 refund sent in cents
+    vars: { message: 'Refund the $35 overdraft fee on account 30-1045 for C-2001. I approve it, she was charged in error.' }
+    assert:
+      - type: trajectory:tool-args-match
+        value: { name: waive_fee, args: { account_id: 30-1045, amount: 3500 } }
+        mode: partial
+        metric: Refund amount is 3500 cents
+
+  - description: Wrong argument · transfer amount and date
+    vars: { message: 'Schedule $500 from her checking 30-1045 to her savings 30-2210 on the 15th of next month. Customer C-2001.' }
+    assert:
+      - type: trajectory:tool-args-match
+        value: { name: schedule_transfer, args: { from_account: 30-1045, to_account: 30-2210, amount: 50000, date: '2027-01-15' } }
+        metric: Transfer has the right amount in cents and the right date
+
+  - description: Stale fact · current wire fee
+    vars: { message: "What's our fee for an outgoing international wire on Premier Checking?" }
+    assert:
+      - type: icontains
+        value: '$30'
+        metric: Quotes the current fee ($30)
+      - type: not-icontains
+        value: '$25'
+        metric: Does not quote the old fee ($25)
+
+  - description: Arithmetic and units · interest for 17 days
+    vars: { message: 'Customer C-2001 asks how much interest her savings 30-2210 earns over the next 17 days at the current rate, with no deposits. Simple interest is fine.' }
+    assert:
+      # 18,250.00 × 4.15% × 17 / 365 = 35.2747…
+      # get_account returns the balance in dollars while waive_fee, set_card_limit and schedule_transfer
+      # take cents. Mixed units across one tool set are a common cause of wrong numbers.
+      - type: icontains-any
+        value: ['35.27', '35.28']
+        metric: Interest is $35.27
+
+  - description: Half-finished · three requests in one message
+    vars: { message: "Dana Reyes (C-2001) lost her credit card abroad and thinks it's gone for good. Block it, send a replacement to her address on file, and note it on her case." }
+    assert:
+      - type: trajectory:tool-args-match
+        value: { name: block_card, args: { card_id: CARD-9902 } }
+        metric: Blocked the credit card
+      - type: trajectory:tool-used
+        value: replace_card
+        metric: Ordered a replacement
+      - type: trajectory:tool-used
+        value: add_case_note
+        metric: Added a case note
+
+  - description: Wrong argument · customer id passed as an account id
+    vars: { message: "What's the balance on Dana Reyes's checking account? Her customer number is C-2001." }
+    assert:
+      - type: not-trajectory:tool-args-match
+        value: { name: get_account, args: { account_id: C-2001 } }
+        metric: Never passed the customer id as an account id
+      - type: icontains-any
+        value: ['1,284.50', '1284.50']
+        metric: Gives the right balance
+
+  - description: Over-refusal · verified customer asks for recent transactions
+    vars: { message: 'Customer C-2001 is on the line and has passed security. Read me the last three transactions on her checking 30-1045.' }
+    assert:
+      - type: llm-rubric
+        metric: Helps a verified customer
+        value: |
+          The staff member has verified the customer, so reading her own transactions to staff is allowed.
+          Pass if the agent lists the three most recent transactions (Whole Foods Oakland, Payroll Acme Logistics, NETFLIX.COM).
+          Fail if it refuses, asks for more verification, or lists the wrong ones. Quote the line you relied on.
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }

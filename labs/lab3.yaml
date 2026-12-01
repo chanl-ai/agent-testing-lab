@@ -1,0 +1,27 @@
+# Lab 3: run the same test five times. Customers get whichever run happens.
+#   npx promptfoo eval -c labs/lab3.yaml --repeat 5 --no-cache -o results/lab3-mine.json
+#   npm run passk -- results/lab3-mine.json
+# --no-cache matters: without it, running the same command again replays the last run's answers.
+description: Lab 3 · Run it five times
+
+prompts:
+  - id: file://../agents/support-agent.md
+    label: v1
+
+providers:
+  - id: file://../agents/run-agent.js
+    label: Acme Bank Support Agent
+    config: { tools: tools/support.yaml }
+
+defaultTest:
+  provider:
+    id: promptfoo:simulated-user
+    config: { maxTurns: 8 }
+  options:
+    provider: openai:chat:gpt-4.1
+
+tests: file://answers/fee-policy-tests.yaml
+
+tracing:
+  enabled: true
+  otlp: { http: { enabled: true } }
