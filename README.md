@@ -17,7 +17,7 @@ For real runs where the agents broke, with transcripts and tool calls, see [exam
 You need Node 22.22 or later and an OpenAI API key. Each full lab costs a few cents with the default model, gpt-4.1-mini.
 
 ```bash
-git clone https://github.com/chanl-ai/agent-testing-lab.git
+git clone https://github.com/dg-cloud/agent-testing-lab.git
 cd agent-testing-lab
 npm install
 cp .env.example .env        # then put your key in .env: OPENAI_API_KEY=sk-...
