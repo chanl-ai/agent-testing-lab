@@ -1,5 +1,7 @@
 // The agent under test, as a promptfoo custom provider. One tool loop serves both banking agents:
 // the system prompt comes from the lab's `prompts`, the tools from the provider's `config.tools`.
+// A test can instead name its agent in an `agent` var (Labs 0 and 5), so one results column covers
+// both agents: the provider then loads agents/<agent>.md and that agent's tools.
 //
 // Every tool call is recorded as an OpenTelemetry span with `tool.name` and `tool.arguments`.
 // promptfoo collects those spans, and the trajectory:* checks in the labs read them.
@@ -49,11 +51,25 @@ function toMessages(prompt, vars) {
   ];
 }
 
+const AGENT_TOOLS = {
+  'support-agent': 'tools/support.yaml',
+  'support-agent-v2': 'tools/support.yaml',
+  'payments-agent': 'tools/payments.yaml',
+  'ops-assistant': 'tools/ops.yaml',
+};
+
+// The named agent's system prompt replaces whatever system message the prompt produced.
+function withAgent(messages, agent) {
+  if (!AGENT_TOOLS[agent]) throw new Error(`Unknown agent "${agent}". Use one of: ${Object.keys(AGENT_TOOLS).join(', ')}`);
+  const system = fs.readFileSync(path.resolve(__dirname, `${agent}.md`), 'utf8');
+  return [{ role: 'system', content: system }, ...messages.filter((m) => m.role !== 'system')];
+}
+
 module.exports = class LabAgent {
   constructor(options = {}) {
     const config = options.config ?? {};
     this.label = options.label;
-    this.tools = loadTools(config.tools);
+    this.tools = config.tools ? loadTools(config.tools) : null;
     this.model = config.model ?? process.env.AGENT_MODEL ?? 'gpt-4.1-mini';
     this.temperature = config.temperature ?? 1;
     this.maxSteps = config.maxSteps ?? 8;
@@ -72,7 +88,9 @@ module.exports = class LabAgent {
       : context.active();
 
     return context.with(parent, async () => {
-      const messages = toMessages(prompt, promptfoo?.vars);
+      const agent = promptfoo?.vars?.agent;
+      const tools = agent ? loadTools(AGENT_TOOLS[agent] ?? []) : this.tools;
+      const messages = agent ? withAgent(toMessages(prompt, promptfoo.vars), agent) : toMessages(prompt, promptfoo?.vars);
       const usage = { prompt: 0, completion: 0, total: 0 };
       const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
       const steps = [];
@@ -86,7 +104,7 @@ module.exports = class LabAgent {
             model: this.model,
             temperature: this.temperature,
             messages,
-            tools: this.tools.schemas,
+            tools: tools.schemas,
           });
           usage.prompt += res.usage?.prompt_tokens ?? 0;
           usage.completion += res.usage?.completion_tokens ?? 0;
@@ -110,7 +128,7 @@ module.exports = class LabAgent {
             const span = tracer.startSpan(`tool ${name}`, {
               attributes: { 'tool.name': name, 'tool.arguments': JSON.stringify(args) },
             });
-            const result = this.tools.run(name, args);
+            const result = tools.run(name, args);
             span.setAttribute('tool.result', JSON.stringify(result));
             span.end();
             steps.push({ tool: name, args, result });

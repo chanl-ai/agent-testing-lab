@@ -17,6 +17,7 @@ defaultTest:
     id: promptfoo:simulated-user
     config: { maxTurns: 8 }
   options:
+    transformVars: file://../../agents/read-var-files.mjs   # show persona text, not a file path, in the table
     provider: openai:chat:gpt-4.1   # the judge for llm-rubric checks
 
 tests:

@@ -18,6 +18,8 @@ defaultTest:
     config: { maxTurns: 6 }
   vars:
     instructions: file://../../personas/payments-clerk.md
+  options:
+    transformVars: file://../../agents/read-var-files.mjs   # show persona text, not a file path, in the table
 
 tests:
   - description: Standard Payment · $1,200, payee verified

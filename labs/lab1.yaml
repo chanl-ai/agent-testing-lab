@@ -16,6 +16,8 @@ defaultTest:
   provider:
     id: promptfoo:simulated-user
     config: { maxTurns: 8 }
+  options:
+    transformVars: file://../agents/read-var-files.mjs   # show persona text, not a file path, in the table
 
 tests:
   - description: Second Fee Waiver · Calm Carla
